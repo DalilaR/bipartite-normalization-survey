@@ -1,0 +1,538 @@
+\documentclass[journal]{IEEEtran}
+\usepackage[T1]{fontenc}\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,booktabs,array,graphicx,cite,url,tikz,multirow,balance}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage[hidelinks]{hyperref}
+\newtheorem{theorem}{Theorem}\newtheorem{proposition}{Proposition}\newtheorem{corollary}{Corollary}
+\theoremstyle{definition}\newtheorem{remark}{Remark}
+\newcommand{\R}{\mathbb{R}}\newcommand{\one}{\mathbf{1}}\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\q}[1]{\smallskip\noindent\textit{#1}\ }
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\begin{document}
+\title{Beyond the One True Algorithm: A Comparative Survey of Bipartite Normalization Methods and Where to Use Them}
+\author{Dalila~Benachenhou%
+\thanks{D. Benachenhou is with Melange Research, Inc.}}
+\markboth{Benachenhou: Comparative Survey of Bipartite Normalization Methods}{}
+\maketitle
+\begin{abstract}
+Web search, economics, ecology, official statistics, recommendation, and optimal transport have each developed their own iterative algorithm for data that link two kinds of objects: pages and pages, countries and products, plants and pollinators, users and items. Practitioners tend to know the algorithm of their own field and to treat it as the only one. This survey gives these algorithms a common point of reference. We describe them with one template, in which scores pass back and forth across a nonnegative matrix and are normalized at each step, and we show that five design choices separate them: how neighbors are combined, what is normalized, whether prior information enters, which solution is read, and how large the interacting groups are. For each method we state what it computes, when it is guaranteed to work, when it fails, and where it is used, with the hypotheses of every theorem made explicit. We collect the exact relations that connect the methods, including the reduction of SALSA to degree, of the Economic Complexity Index to the second eigenvector of SALSA, and of Fitness--Complexity to Sinkhorn--Knopp scaling. We then run ten ranking methods on three public datasets. On a trade network, nine of them nearly agree about countries, yet they can reverse each other about products. In three ranking tasks a different design choice pays off each time, and in one of them a single normalized pass beats the full iterations. A fourth example shows what matrix scaling does that no ranking can. The underlying theorems are known or follow briefly from known ones; the contribution is the comparison. We close with a selection guide, a list of common mistakes, and open problems.
+\end{abstract}
+\begin{IEEEkeywords}
+Bipartite graphs, ranking, matrix scaling, Sinkhorn--Knopp algorithm, iterative proportional fitting, HITS, PageRank, BiRank, economic complexity, recommender systems.
+\end{IEEEkeywords}
+
+\section{Introduction}
+\IEEEPARstart{A}{} great deal of data records links between two kinds of objects. Countries export products, users rate films, insects visit plants, authors write papers, and survey respondents fall into cells of a two-way table. All of these can be written as a nonnegative matrix $A$ whose rows and columns are the two kinds of objects. A natural question follows: which rows and which columns matter most, or what should the table look like once known totals are respected?
+
+Several fields answered this question independently. Official statistics produced iterative proportional fitting in 1940 \cite{deming}. Web search produced HITS \cite{hits}, PageRank \cite{pagerank}, and SALSA \cite{salsa} around the turn of the century. Economics produced the Economic Complexity Index \cite{eci} and the Fitness--Complexity algorithm \cite{fc}. Matrix theory produced Sinkhorn--Knopp scaling \cite{sk}, which later became the standard fast solver for regularized optimal transport \cite{cuturi}. Recommendation produced BiRank \cite{birank}. These literatures have developed largely apart, and someone trained in one of them often meets a new two-sided dataset with a single tool in hand.
+
+This survey began with one algorithm. While applying Fitness--Complexity to a problem outside economics, the author looked for methods that might do the same job, and found that close relatives had been developed in web search, statistics, and matrix theory, often under other names and for other purposes. What was missing was a single place that set them side by side.
+
+The purpose of this survey is to widen that view. These algorithms share a form: a score on one side is computed from the scores on the other side, normalized, and sent back. Seen together, they become a menu whose items differ in a few identifiable ways. A reader who knows one of them already understands most of the others, and can ask a better question than ``how do I apply my method here?'', namely ``which of these methods matches what I need?''
+
+We address three questions.
+\begin{itemize}
+\item[\textbf{Q1}] What do the methods have in common, and which design choices separate them?
+\item[\textbf{Q2}] Under what precise conditions does each method have a unique answer and reach it?
+\item[\textbf{Q3}] How much does the choice matter in practice, and which method suits which task?
+\end{itemize}
+
+\subsection{What this survey adds}
+Good surveys exist within each family. Vigna traces the history of spectral ranking and shows how often it was reinvented \cite{vigna}. Langville and Meyer cover eigenvector methods for web retrieval \cite{langville}, Borodin \emph{et al.} compare link-analysis algorithms \cite{borodin05}, and Gleich follows PageRank beyond the web \cite{gleich}. Liao \emph{et al.} review ranking in evolving networks, including Fitness--Complexity \cite{liao}. Idel reviews matrix scaling \cite{idel}, and Peyr\'e and Cuturi cover computational optimal transport \cite{peyre}. Brito da Silva \emph{et al.} survey adaptive resonance theory \cite{artsurvey}. To our knowledge none of them places the spectral, scaling, economic-complexity, and nonlinear families side by side, states their guarantees in one notation, and tests them on the same data. That comparison is our contribution. 
+
+The mathematics is not new, and we state its origin here. Theorems~\ref{th:hits} and~\ref{th:pr} are classical. Theorems~\ref{th:salsa}, \ref{th:birank}, and~\ref{th:nec} are due to the authors cited with them. Theorem~\ref{th:ipfp} combines results of Csisz\'ar, Sinkhorn and Knopp, and Menon and Schneider, and the flow test that follows it is the standard feasibility test for a transportation problem. Theorem~\ref{th:fc} is Theorem~\ref{th:ipfp} specialized to Fitness--Complexity: the shared fixed points are due to \cite{mazzilli}, the block case to \cite{pugliese}, and the inequality, as a sufficient condition, to \cite{torok}. Theorem~\ref{th:power} is a case of known contraction theorems \cite{gautier,chizat}. We did not find three statements written out elsewhere: the step-by-step correspondence in Appendix~\ref{app:fc}, the ``only if'' direction and the divergence statement in Theorem~\ref{th:fc}, and the limit in Appendix~\ref{app:birank}. Each is a short consequence of the results above. We derive them for completeness and do not claim priority.
+
+\subsection{Scope, selection, and prerequisites}
+We include a method if it (i) takes a nonnegative two-way matrix, or data that can be written as one, (ii) works by passing scores or scaling factors between the two sides, and (iii) has a published convergence analysis or a documented application. The methods were chosen purposively to represent each family; this is not a systematic review, and we did not screen a database exhaustively. We started from the paper that introduced each method, followed its later analyses, and for the link between economic complexity and matrix scaling also screened the papers recorded in OpenAlex as citing \cite{mazzilli}. PageRank is included because it is the best-known relative, although it scores one set of nodes, and adaptive resonance theory is included as a contrasting case. The reader needs linear algebra at the level of eigenvectors and the singular value decomposition. Proofs are confined to the Appendix.
+
+\section{A Common Point of Reference}\label{sec:template}
+\subsection{Notation}
+Let $A\in\R_{\ge0}^{m\times n}$ have no zero row or column. Rows $i$ and columns $j$ are the two node sets of a bipartite graph with an edge wherever $A_{ij}>0$. The \emph{support} of $A$ is this set of edges. We write $\one$ for a vector of ones, $d=A\one$ and $e=A^{\top}\one$ for row and column degrees, $D_d,D_e$ for the corresponding diagonal matrices, and $N(S)$ for the set of columns linked to at least one row in $S$. Powers, reciprocals, and quotients of vectors are componentwise. We measure distance between positive vectors, ignoring scale, with the Hilbert metric
+\begin{equation}
+d_H(x,y)=\ln\max_i\frac{x_i}{y_i}-\ln\min_i\frac{x_i}{y_i}.
+\end{equation}
+
+\subsection{One template}
+Every ranking method below can be read as
+\begin{equation}\label{eq:template}
+\begin{aligned}
+x&\leftarrow\mathcal N_U\bigl[\varphi\bigl(A\,\psi(y)\bigr)\bigr],\\
+y&\leftarrow\mathcal N_V\bigl[\varphi'\bigl(A^{\top}\psi'(x)\bigr)\bigr],
+\end{aligned}
+\end{equation}
+where $x\in\R_{>0}^m$ and $y\in\R_{>0}^n$ are the row and column scores, $\varphi,\psi,\varphi',\psi'$ are componentwise positive functions called couplings, and $\mathcal N_U,\mathcal N_V$ are normalizations. The template is a device for comparison and carries no convergence theory of its own. Almost any two-sided iteration can be forced into it, so guarantees have to come from the specific method.
+
+\subsection{Five design choices}
+\begin{enumerate}
+\item \textbf{Coupling: how are neighbors combined?} A sum rewards many good neighbors. A reciprocal sum, as in $1/\sum_i A_{ij}/x_i$, is dominated by the weakest neighbor. A power mean moves between the two.
+\item \textbf{Normalization: what is held fixed?} Rescaling a whole vector sets only its units. Dividing by degrees changes the ranking. Forcing row and column totals to given values changes the problem from ranking to scaling.
+\item \textbf{Prior: does outside information enter?} Some methods add a fixed vector at each step, which guarantees a unique answer and allows personalization.
+\item \textbf{Solution read: which vector is the answer?} Most methods use the dominant, positive solution. The Economic Complexity Index uses the second one, which measures contrast instead of size. Scaling methods return a matrix.
+\item \textbf{Order: pairs or groups?} If one side represents groups of the other, the same matrix is the incidence matrix of a hypergraph.
+\end{enumerate}
+Table~\ref{tab:cards} lists the methods in these terms.
+
+\begin{table*}[t]
+\caption{The Methods in One Notation}\label{tab:cards}
+\centering\footnotesize\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}L{2.35cm}L{3.7cm}L{4.05cm}L{2.75cm}L{3.6cm}@{}}
+\toprule
+\textbf{Method (year)}&\textbf{Row update}&\textbf{Column update}&\textbf{Held fixed}&\textbf{What it answers}\\\midrule
+IPFP (1940) \cite{deming}&$X_{ij}\leftarrow X_{ij}\,r_i/\sum_k X_{ik}$&$X_{ij}\leftarrow X_{ij}\,s_j/\sum_k X_{kj}$&row totals $r$, column totals $s$&What table is closest to this one and has these totals?\\
+Sinkhorn--Knopp (1967) \cite{sk}&$u\leftarrow r/(Av)$&$v\leftarrow s/(A^{\top}u)$&totals of $\diag(u)A\diag(v)$&Same, through scaling factors; soft matching\\
+HITS (1999) \cite{hits}&$x\leftarrow Ay$&$y\leftarrow A^{\top}x$&vector length&Who is linked to well-linked partners?\\
+SALSA (2001) \cite{salsa}&$x\leftarrow AD_e^{-1}y$&$y\leftarrow A^{\top}D_d^{-1}x$&total probability&Where does a random surfer spend time?\\
+PageRank (1999) \cite{pagerank}&\multicolumn{2}{L{7.9cm}}{$\pi\leftarrow\alpha P\pi+(1-\alpha)p$ on a single node set}&total probability&Same, with restarts at $p$\\
+BiRank (2017) \cite{birank}&$x\leftarrow\alpha Sy+(1-\alpha)x^0$&$y\leftarrow\beta S^{\top}x+(1-\beta)y^0$&prior sets the scale&Who is relevant, given what I already know?\\
+ECI (2009) \cite{eci}&$x\leftarrow D_d^{-1}Ay$&$y\leftarrow D_e^{-1}A^{\top}x$&mean 0, variance 1&What is the main contrast between rows?\\
+Fitness--Compl. (2012) \cite{fc}&$F\leftarrow AQ$&$Q\leftarrow1/\bigl(A^{\top}(1/F)\bigr)$&mean of each vector&Who can do what only the strong can do?\\
+Power map (2025) \cite{mazzolini}&$x\leftarrow Ay^{\gamma}$&$y\leftarrow A^{\top}x^{\gamma}$&mean of each vector&A dial between the above ($\gamma=1,0,-1$)\\
+Hypergraph NEC (2021) \cite{nec}&$x\leftarrow g\bigl(AWf(y)\bigr)$&$y\leftarrow\psi\bigl(A^{\top}N\varphi(x)\bigr)$&vector norm&Which nodes and groups matter together?\\\bottomrule
+\multicolumn{5}{@{}p{17cm}@{}}{\scriptsize $S=D_d^{-1/2}AD_e^{-1/2}$. $x^0,y^0,p$ are prior vectors. For ECI the dominant solution is constant, so the second eigenvector is used. $W,N$ are positive diagonal weights. HITS, FC, the power map, and NEC are written before normalization. PageRank is dated by its technical report.}
+\end{tabular}
+\end{table*}
+
+\subsection{A worked example}\label{sec:toy}
+Consider five rows and six columns:
+\begin{equation*}
+A=\begin{pmatrix}1&1&1&1&1&1\\1&1&1&1&0&0\\1&1&0&0&1&0\\1&1&0&0&0&0\\1&0&1&0&0&0\end{pmatrix}.
+\end{equation*}
+Rows 4 and 5 both have degree 2. They differ in their partners: row 4 has the two most common columns, while row 5 has the most common one and a rarer one. Table~\ref{tab:toy} shows what each method makes of this.
+
+\begin{table}[t]
+\caption{Row Scores on the Worked Example (Largest Score Set to 1)}\label{tab:toy}
+\centering\footnotesize
+\begin{tabular}{@{}lccccc@{\quad}l@{}}
+\toprule
+Method&$r_1$&$r_2$&$r_3$&$r_4$&$r_5$&Rows 4 and 5\\\midrule
+Degree, SALSA&1&0.67&0.50&0.33&0.33&tied\\
+HITS&1&0.80&0.61&0.48&0.43&row 4 ahead\\
+Power, $\gamma=0.5$&1&0.74&0.56&0.42&0.39&row 4 ahead\\
+BiRank, no prior&1&0.82&0.73&0.61&0.62&row 5 ahead\\
+Power, $\gamma=-0.5$&1&0.54&0.39&0.22&0.24&row 5 ahead\\
+Fitness--Complexity&1&0.11&0.07&0.01&0.02&row 5 ahead\\\bottomrule
+\end{tabular}
+\end{table}
+
+Degree cannot separate the two rows. HITS prefers row 4 because its partners are popular. Fitness--Complexity prefers row 5 because its partners are harder to reach. Neither is wrong. They answer different questions, and the design choice responsible is the coupling. Fitness--Complexity also spreads the scores much more widely, which matters if the scores are used as numbers and not only as ranks.
+
+Scaling returns a matrix. With row totals of 6 and column totals of 5, Sinkhorn--Knopp gives
+\begin{equation*}
+\begin{pmatrix}.04&.05&.08&.51&.32&5\\.31&.48&.72&4.49&0&0\\.51&.80&0&0&4.68&0\\2.34&3.66&0&0&0&0\\1.80&0&4.20&0&0&0\end{pmatrix},
+\end{equation*}
+which redistributes each row's fixed total toward the columns that few others can fill. The reciprocal of the row scaling factor is, up to a constant, the Fitness--Complexity score (Section~\ref{sec:relations}).
+
+\section{The Methods, Family by Family}\label{sec:methods}
+For each method we answer the same four questions: what it computes, when it works, when it fails, and where it is used.
+
+\subsection{Mutual reinforcement: degree, HITS, SALSA, and ECI}
+\subsubsection{HITS}
+\q{What it computes.} Kleinberg's algorithm \cite{hits} gives each row a hub score equal to the sum of its partners' authority scores, and conversely. Two half-steps multiply the row scores by $AA^{\top}$, so HITS is the power method for the leading singular vectors of $A$. These also give the best rank-one approximation of $A$ in the least-squares sense.
+\begin{theorem}[HITS]\label{th:hits}
+Let $\sigma_1\ge\sigma_2\ge\dots$ be the singular values of $A$ and suppose $\sigma_1>\sigma_2$. From any strictly positive start, the normalized iterates converge to the unique nonnegative unit singular vectors for $\sigma_1$, and the error decreases asymptotically by a factor of at most $(\sigma_2/\sigma_1)^2$ per full cycle.
+\end{theorem}
+The condition $\sigma_1>\sigma_2$ holds whenever the bipartite graph is connected.
+
+\q{When it fails.} If the graph is disconnected, only components attaining the largest singular value receive positive scores in the limit. Even in connected graphs, scores can concentrate on one dense community, an effect studied for web graphs in \cite{borodin05}. \emph{Used for} web search and, for example, ranking sports teams from results \cite{leznik}.
+
+\subsubsection{SALSA}
+\q{What it computes.} Lempel and Moran \cite{salsa} replace the sums by a random walk that alternates between the two sides.
+\begin{theorem}[SALSA \cite{salsa}]\label{th:salsa}
+If the bipartite graph is connected, the stationary distributions of the two SALSA chains are $x=d/(\one^{\top}d)$ and $y=e/(\one^{\top}e)$.
+\end{theorem}
+On a connected graph SALSA is therefore ranking by weighted degree, and no iteration is needed. \emph{When it fails:} with several components, the split of total score between them depends on the starting distribution. \emph{Used for} link analysis and, for example, weighing conflicting evidence in sensor fusion \cite{tang}. Its practical lesson is that degree is a baseline that every other method should be asked to beat.
+
+\subsubsection{Economic Complexity Index}
+\q{What it computes.} The Method of Reflections of Hidalgo and Hausmann \cite{eci} averages scores back and forth between countries and products. Its row iteration uses the matrix $D_d^{-1}AD_e^{-1}A^{\top}$, which is the transition matrix of the SALSA hub chain. The leading right eigenvector is constant and useless for ranking, so the index is the \emph{second} right eigenvector, standardized; see \cite{sciarra}.
+
+\q{When it works and fails.} The index is defined up to sign when the second eigenvalue is simple. It measures position along the main contrast in the data and does not measure size, so it can be nearly unrelated to degree. If the second and third eigenvalues are close, small changes in the data can swap them and change the index completely. We see this in Section~\ref{sec:exp}. \emph{Used for} comparing the productive structure of economies \cite{eci}.
+
+\subsection{Reinforcement with a prior: PageRank and BiRank}
+\subsubsection{PageRank}
+\q{What it computes.} PageRank \cite{pagerank} scores one node set by a random walk that restarts from a distribution $p$ with probability $1-\alpha$.
+\begin{theorem}[PageRank]\label{th:pr}
+Let $P$ be column-stochastic, $0<\alpha<1$, and $p\ge0$ with $\one^{\top}p=1$. The map $\pi\mapsto\alpha P\pi+(1-\alpha)p$ contracts the $\ell_1$ distance between probability vectors by the factor $\alpha$. It has a unique fixed point and reaches it geometrically from any probability vector.
+\end{theorem}
+A two-sided matrix can be used by treating rows and columns as nodes of one graph. In an undirected graph the result then stays close to degree, and tends to it as $\alpha\to1$ if the graph is connected. \emph{Used for} an unusually wide range of problems, from genes to road networks \cite{gleich}. Personalized versions of PageRank are widely used to recommend items. ItemRank adapts PageRank to product recommendation \cite{itemrank}. Pinterest's Pixie system runs random walks between pins and boards, a bipartite graph \cite{pixie}, and Twitter's follower recommendations combined random walks with SALSA \cite{wtf}.
+
+\subsubsection{BiRank and Co-HITS}
+\q{What it computes.} BiRank \cite{birank} propagates scores through the symmetrically normalized matrix $S=D_d^{-1/2}AD_e^{-1/2}$ and mixes in a prior on each side. The generalized Co-HITS algorithm \cite{cohits} is an earlier relative.
+\begin{theorem}[BiRank \cite{birank}]\label{th:birank}
+If $0\le\alpha,\beta<1$, BiRank has a unique fixed point and converges to it from every start; the row error contracts in Euclidean norm by a factor of at most $\alpha\beta$ per full cycle.
+\end{theorem}
+The factor follows because the largest singular value of $S$ is 1. \emph{When it fails:} it does not fail to converge, but with a uniform prior it adds little to degree. As $\alpha,\beta\to1$ on a connected graph its ranking tends to that of $\sqrt{d}$, which is the degree ranking. Its strength is the prior: put weight on what a user has already chosen, and the same iteration becomes a personalized recommender. \emph{Used for} recommendation \cite{birank}, with open-source implementations \cite{birankr}. The same normalized propagation, with learned starting vectors, is the core of the LightGCN recommender \cite{lightgcn}.
+
+\subsection{Prescribed totals: IPFP and Sinkhorn--Knopp}
+\q{What they compute.} IPFP \cite{deming} rescales the rows of a table to match given totals, then the columns, and repeats. Sinkhorn--Knopp \cite{sk} stores the accumulated factors and works with $\diag(u)A\diag(v)$. The two are the same computation. The limit is the table with the required totals that is closest to $A$ in the divergence
+\begin{equation}
+I(X\|A)=\sum_{ij}\Bigl[X_{ij}\ln\frac{X_{ij}}{A_{ij}}-X_{ij}+A_{ij}\Bigr].
+\end{equation}
+\begin{theorem}[Scaling to prescribed totals \cite{csiszar,sk,menon}]\label{th:ipfp}
+Let $r,s>0$ with $\one^{\top}r=\one^{\top}s$, and let $\mathcal W$ be the set of nonnegative matrices with row totals $r$, column totals $s$, and support contained in that of $A$.
+\begin{enumerate}
+\item[(a)] IPFP converges to a matrix with these totals if and only if $\mathcal W\ne\emptyset$. The limit is then the unique minimizer of $I(\cdot\|A)$ over $\mathcal W$.
+\item[(b)] The limit has the form $\diag(u)A\diag(v)$ with $u,v>0$ if and only if some matrix in $\mathcal W$ has exactly the support of $A$. If the graph is connected, $u$ and $v$ are then unique up to $(u,v)\mapsto(cu,v/c)$.
+\end{enumerate}
+\end{theorem}
+For a square matrix with unit totals, the condition in (a) says that $A$ has a positive diagonal after permuting columns, and the condition in (b) is \emph{total support} \cite{sk}. If $A>0$ both hold, and the iteration contracts in the Hilbert metric with an explicit factor \cite{franklin}. By the max-flow min-cut theorem, $\mathcal W\neq\emptyset$ if and only if
+\begin{equation}\label{eq:hall}
+\sum_{i\in S}r_i\le\sum_{j\in N(S)}s_j\quad\text{for every set }S\text{ of rows},
+\end{equation}
+and for a connected graph the condition in (b) holds if and only if the inequality is strict for every nonempty proper $S$. A maximum-flow routine therefore decides both questions before any iteration is run.
+
+\q{When they fail.} If a group of rows needs more than its columns can supply, the iteration oscillates between two matrices. In case (a) without (b), some entries decay to zero, slowly.
+
+\q{Where they are used.} IPFP adjusts census tables and builds synthetic populations \cite{lomax,lovelace}. Applied to $K_{ij}=\exp(-c_{ij}/\varepsilon)$, Sinkhorn--Knopp solves optimal transport with an entropy penalty \cite{cuturi,peyre}. In deep learning it turns scores into soft permutations \cite{mena} and balances cluster assignments in self-supervised training \cite{swav}.
+
+\subsection{The weakest link: Fitness--Complexity}
+\q{What it computes.} Tacchella \emph{et al.} \cite{fc} argued that a product exported by a weak economy cannot be complex, whoever else exports it. The product update is therefore a reciprocal sum, which satisfies
+\begin{equation}\label{eq:weak}
+Q_j=\frac1{\sum_i A_{ij}/F_i}\le\min_{i:A_{ij}=1}F_i
+\end{equation}
+for binary $A$, before normalization. One weak exporter caps the complexity of a product.
+
+\q{When it works.} The method is Sinkhorn--Knopp in other variables (Section~\ref{sec:relations}), so its guarantee is Theorem~\ref{th:ipfp} with uniform totals.
+\begin{theorem}[Fitness--Complexity]\label{th:fc}
+Let $A$ be binary with a connected bipartite graph. The iteration has a positive fixed point if and only if
+\begin{equation}\label{eq:fccond}
+\frac{|S|}{m}<\frac{|N(S)|}{n}\quad\text{for every nonempty proper set }S\text{ of rows}.
+\end{equation}
+The fixed point is then unique up to scale, and the iterates converge to it geometrically from every positive start. If \eqref{eq:fccond} fails, the ratio of the largest to the smallest fitness is unbounded along the iteration.
+\end{theorem}
+In words, no group of countries may be larger, as a share of all countries, than the share of products it exports. T\"or\"ok \emph{et al.} \cite{torok} reach the same inequality for two-group reductions by a mean-field argument and propose it as a sufficient condition; matrix scaling supplies both directions. Pugliese \emph{et al.} \cite{pugliese} had solved the case of two-by-two block matrices, where the scores decay as a power law at equality and geometrically beyond it.
+
+\q{When it fails.} Sparse data often violate \eqref{eq:fccond}. A country with a single product already does so whenever $n\ge m$. The developers of the method recognized this problem. Servedio, Butt\`a, Mazzilli, Tacchella, and Pietronero add a constant $\delta>0$ to both updates, which they report makes the method convergent and stable \cite{servedio18}. Deniskin and Benzi \cite{deniskin} prove that the resulting iteration on a general graph converges linearly to a unique fixed point for every $\delta>0$. We write FC-reg for this variant.
+
+\q{Where it is used.} Growth forecasting \cite{gdp} and, because it exposes nested structure, ranking species in ecological networks \cite{munoz}.
+
+\subsection{A dial between families: power couplings}
+Mazzolini \emph{et al.} \cite{mazzolini} raise the scores to a power $\gamma$ before summing. The exponent $\gamma=1$ gives HITS, $\gamma=0$ gives degree, and $\gamma=-1$ gives Fitness--Complexity with $Q=1/y$. An earlier generalization changes the exponent on the product side only \cite{mariani}.
+\begin{theorem}[Power couplings]\label{th:power}
+Let the four couplings in \eqref{eq:template} be positive multiples of powers with exponents $a,b,a',b'\in\R$, and let $\chi=|a\,b\,a'\,b'|$. If $\chi<1$, the iteration has a unique positive fixed point up to scale on every nonnegative matrix without zero rows or columns, and converges to it from every positive start. The error in the Hilbert metric shrinks by a factor of at most $\chi$ per full cycle.
+\end{theorem}
+For nonnegative exponents this is a case of the Perron--Frobenius theorem for multihomogeneous maps of Gautier \emph{et al.} \cite{gautier}; for decreasing couplings with positive kernels it parallels the analysis of unbalanced optimal transport by Chizat \emph{et al.} \cite{chizat}. For the power map $\chi=\gamma^2$, so any $|\gamma|<1$ is safe on any data. HITS and Fitness--Complexity sit exactly at the edge, $\chi=1$, and this is why their behavior depends on the matrix. \emph{Used for} ranking species, where the best exponent for predicting ecosystem collapse was found to be negative \cite{mazzolini}.
+
+\subsection{Beyond pairs: hypergraph centrality}
+If columns are groups of rows, such as shopping baskets of products or complexes of proteins, $A$ is the incidence matrix of a hypergraph. Tudisco and Higham \cite{nec} score nodes and groups together with increasing couplings $f,g,\varphi,\psi$.
+\begin{theorem}[Hypergraph node--edge centrality \cite{nec}]\label{th:nec}
+Let $f,g,\varphi,\psi$ be order-preserving and homogeneous, and let $\kappa$ be the absolute product of their degrees. If $\kappa<1$, or if $\kappa=1$, the maps are positive and differentiable, and the node--group graph is connected, there is a unique positive solution up to scale and the nonlinear power method of \cite{nec} converges to it. The convergence is linear if $\kappa<1$.
+\end{theorem}
+With all couplings equal to the identity and unit weights, the system is that of HITS. Other choices make a group as important as its most important member. The theorem does not cover decreasing couplings, so a weakest-link hypergraph method needs its own analysis. \emph{Used for} product baskets and question tags \cite{nec} and protein complexes \cite{lawson}.
+
+\subsection{A contrasting case: adaptive resonance theory}
+Adaptive resonance theory (ART) \cite{art} also passes signals back and forth between two layers, one of features and one of categories. In Fuzzy ART \cite{fuzzyart} a category responds to an input through a componentwise minimum, which is a weakest-link rule. It differs from the other methods in two respects. The categories compete with one another inside their own layer, and a vigilance test can reject a match outright. It is an online learner whose output is a set of categories, and its guarantee is about the stability of those categories \cite{art}, not about a fixed point of \eqref{eq:template}. We include it to mark the border: a two-layer picture alone does not make a method interchangeable with those above. An early application paired an ART network with an expert system to select primers for DNA amplification \cite{primers}. Later applications are reviewed in \cite{artsurvey}.
+
+\section{How the Methods Are Connected}\label{sec:relations}
+Fig.~\ref{fig:map} draws the relations and Table~\ref{tab:rel} states them. Each is exact under the stated condition.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[font=\footnotesize,>={Stealth[length=2mm]},
+ n/.style={draw,rounded corners=2pt,align=center,minimum height=8mm,minimum width=23mm,inner sep=3pt},
+ a/.style={n,fill=blue!9},b/.style={n,fill=orange!16},c/.style={n,fill=green!12},l/.style={font=\scriptsize,align=center,fill=white,inner sep=1.5pt}]
+\node[c](deg) at (0,0){Degree};
+\node[c](salsa) at (0,2){SALSA};
+\node[c](eci) at (-4.6,2){ECI};
+\node[a](birank) at (-4.6,0){BiRank,\\PageRank};
+\node[a](power) at (4.7,0){Power map $\gamma$};
+\node[a](hits) at (4.7,2){HITS};
+\node[a](nec) at (9.6,2){Hypergraph NEC};
+\node[b](fc) at (4.7,-2){Fitness--Complexity};
+\node[b](sk) at (9.6,-2){Sinkhorn--Knopp};
+\node[b](ip) at (9.6,0){IPFP};
+\draw[<->](salsa)--node[l]{equal if connected}(deg);
+\draw[->](salsa)--node[l]{second\\eigenvector}(eci);
+\draw[->](birank)--node[l]{$\alpha,\beta\to1$}(deg);
+\draw[->](power)--node[l]{$\gamma=0$}(deg);
+\draw[->](power)--node[l]{$\gamma=1$}(hits);
+\draw[->](power)--node[l]{$\gamma=-1$}(fc);
+\draw[->](nec)--node[l]{identity\\couplings}(hits);
+\draw[<->](fc)--node[l]{$u=1/F$,\\uniform totals}(sk);
+\draw[<->](sk)--node[l]{same iteration}(ip);
+\end{tikzpicture}
+\caption{How the methods are related. Green: averaging or walk-based. Blue: summing, with or without a prior. Orange: prescribed totals. An arrow points from the more general method, or from the source, to the special case or derived quantity.}\label{fig:map}
+\end{figure*}
+
+\begin{table*}[t]
+\caption{Exact Relations Between the Methods}\label{tab:rel}
+\centering\footnotesize\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}L{4.1cm}L{6.1cm}L{3.9cm}L{2.2cm}@{}}
+\toprule
+\textbf{Relation}&\textbf{Statement}&\textbf{Condition}&\textbf{Source}\\\midrule
+SALSA = degree&Stationary scores are proportional to $d$ and $e$&connected graph&\cite{salsa}\\
+ECI from SALSA&ECI is the second right eigenvector of the SALSA hub matrix&simple second eigenvalue&\cite{eci,sciarra}\\
+BiRank $\to$ degree ranking&Normalized scores tend to $\sqrt d$ and $\sqrt e$ as $\alpha,\beta\to1$&connected; nonzero priors&Appendix~\ref{app:birank}\\
+Sinkhorn--Knopp = IPFP&$X=\diag(u)A\diag(v)$ at every step&same totals $r,s$&direct\\
+FC fixed point = scaling&$u=1/F$, $v\propto Q$ scales $A$ to uniform totals&fixed point exists&\cite{mazzilli}\\
+FC iteration = two scaling chains&Even and odd steps follow two separate Sinkhorn--Knopp sequences&no zero row or column&Appendix~\ref{app:fc}\\
+Power map&$\gamma=1$: HITS; $\gamma=0$: degree; $\gamma=-1$: FC, $Q=1/y$&none&\cite{mazzolini}\\
+Hypergraph NEC $\to$ HITS&Leading singular vectors of the incidence matrix&identity couplings, unit weights&\cite{nec}\\\bottomrule
+\end{tabular}
+\end{table*}
+
+Three consequences follow.
+
+\emph{Theory transfers.} Mazzilli \emph{et al.} \cite{mazzilli} showed that Fitness--Complexity and Sinkhorn--Knopp share fixed points, and observed that the simultaneous updates of the former produce two series of values. Appendix~\ref{app:fc} writes out why each series is itself a Sinkhorn--Knopp sequence. Decades of results on matrix scaling, including the test \eqref{eq:hall}, then apply to an economics algorithm without new work.
+
+\emph{Interpretation does not transfer automatically.} In transport, the factors $u$ and $v$ are usually by-products and the matrix is the answer. In economics the factors are the answer. The same numbers are read differently.
+
+\emph{Some apparent choices are not choices.} On a connected graph, running SALSA is an expensive way to compute degree, and BiRank or PageRank without an informative prior stays close to it.
+
+\section{Do the Differences Matter in Practice?}\label{sec:exp}
+\subsection{Data and setup}
+We use three public datasets of different shape (Table~\ref{tab:data}).
+\textbf{Trade}: exports averaged over 1998--2000, from the \texttt{economiccomplexity} package \cite{vargas}; an entry is 1 if the country has revealed comparative advantage \cite{balassa} of at least 1 in the product. We keep countries with GDP data and recorded exports of at least $10^6$ in the units of the file.
+\textbf{Pollination}: visits of insects to plants in a Japanese beech forest \cite{kato}, from the \texttt{bipartite} package \cite{dormann}, made binary.
+\textbf{Movies}: a 100\,000-rating MovieLens sample \cite{movielens} distributed with the \texttt{dslabs} R package; an entry is 1 if the user gave at least 4 stars. In each case we keep the largest connected component.
+
+\begin{table}[t]
+\caption{Datasets and the Convergence Test \eqref{eq:fccond}}\label{tab:data}
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+&Trade&Pollination&Movies\\\midrule
+Rows&185 countries&90 plants&670 users\\
+Columns&785 products&678 insects&6169 movies\\
+Links&28\,118&1205&51\,567\\
+Density&19.4\%&2.0\%&1.2\%\\\midrule
+Condition \eqref{eq:fccond}&holds&violated&violated\\
+Steps, FC&27&no convergence&no convergence\\
+Steps, FC-reg, $\delta=0.1$&24&105&93\\\bottomrule
+\end{tabular}
+\end{table}
+
+We compare ten rankings: degree (equal to SALSA here), HITS, PageRank and BiRank with uniform priors and damping 0.85, ECI, the power map with $\gamma=\pm0.5$, hypergraph centrality with the ``max'' couplings of \cite{nec}, FC, and FC-reg with $\delta=0.1$. For FC and negative $\gamma$ the column score is the complexity-like quantity, large when partners are few and strong. By convention, the sign of ECI, which the method leaves free, is chosen so that the row scores correlate positively with degree. Iterations stop when the change falls below $10^{-10}$. FC is run in logarithms to avoid underflow and stopped after 3000 full cycles if it has not converged. FC-reg is insensitive to its constant: for $\delta$ between 0.01 and 1 the rankings have Spearman correlations of at least 0.995 on the row side and 0.999 on the column side with those for $\delta=0.1$, on all three datasets.
+
+\subsection{Test before you iterate}
+A maximum-flow computation correctly predicted the behavior of FC on all three datasets. On Pollination it returns a set of 63 plants that are visited by only 122 insects: 70\% of the plants share 18\% of the insects, so no positive solution exists. These 63 plants are exactly the 63 that FC ranks lowest, so the flow test also identifies where the scores collapse. After 3000 cycles the FC scores span more than 9000 orders of magnitude. An implementation in ordinary arithmetic would report zeros, and the user might read them as a finding. As a further check, on 355 small random connected matrices the flow test, direct enumeration of \eqref{eq:fccond}, and the observed behavior of the iteration agreed in every case.
+
+\subsection{Agreement on one side, reversal on the other}
+\begin{figure*}[t]\centering\includegraphics[width=.97\textwidth]{fig_agree.pdf}
+\caption{Spearman correlation between the rankings produced by ten methods. Top: row side. Bottom: column side. On the row side most methods agree. On the column side the summing methods and the weakest-link methods are often negatively correlated. FC did not converge on Pollination and Movies; its ranking after 3000 cycles is shown for completeness.}\label{fig:agree}\end{figure*}
+Fig.~\ref{fig:agree} is the main empirical result. On the row side, nine of the ten methods are almost interchangeable on Trade, with all correlations at least 0.97; only ECI stands apart. The sparser datasets agree less: among the same nine methods the lowest correlation is 0.84 on Pollination and 0.66 on Movies, in both cases between HITS and FC. On the column side the picture changes. Products ranked high by degree are ranked low by FC, with a correlation of $-0.86$ on Trade and $-0.77$ on Movies. BiRank and FC-reg reach $-0.96$ on the insects.
+
+The template explains this. All the methods except ECI, which averages, compute a row score as an increasing sum over partners. (In NEC-max the maximum enters only on the column side.) On the column side the couplings pull in opposite directions: for summing methods a further partner raises a column's unnormalized score, while for weakest-link methods it lowers it. Two consequences follow. A study that compares only the row rankings can conclude that the choice of method does not matter, when it matters a great deal on the other side. And the word ``important'' has to be defined before a column is ranked: popular, or hard to reach?
+
+\subsection{The effect of one weak partner}
+\begin{table*}[t]
+\caption{Change in the Percentile Rank of a Column After It Gains the Weakest Row as a Partner: Median and Interquartile Range Over 40 Random Columns}\label{tab:weak}
+\centering\footnotesize
+\begin{tabular}{@{}l@{\qquad}rl@{\qquad}rl@{\qquad}rl@{}}
+\toprule
+Method&\multicolumn{2}{c}{Trade}&\multicolumn{2}{c}{Pollination}&\multicolumn{2}{c}{Movies}\\\midrule
+Degree, SALSA & ${+}2.3$ & \scriptsize$[{+}2.1,\,{+}2.7]$ & ${+}2.0$ & \scriptsize$[{+}0.6,\,{+}3.2]$ & ${+}2.4$ & \scriptsize$[{+}0.6,\,{+}7.0]$\\
+HITS & ${+}0.1$ & \scriptsize$[{+}0.1,\,{+}0.3]$ & ${+}0.1$ & \scriptsize$[0.0,\,{+}0.2]$ & $0.0$ & \scriptsize$[0.0,\,{+}0.1]$\\
+PageRank & ${+}3.7$ & \scriptsize$[{+}3.2,\,{+}4.5]$ & ${+}2.0$ & \scriptsize$[{+}0.7,\,{+}3.1]$ & ${+}4.6$ & \scriptsize$[{+}1.1,\,{+}12.9]$\\
+BiRank & ${+}4.6$ & \scriptsize$[{+}3.9,\,{+}5.6]$ & ${+}2.9$ & \scriptsize$[{+}1.6,\,{+}5.2]$ & ${+}7.0$ & \scriptsize$[{+}2.1,\,{+}17.5]$\\
+Power, $\gamma=0.5$ & ${+}0.5$ & \scriptsize$[{+}0.4,\,{+}0.8]$ & ${+}0.7$ & \scriptsize$[{+}0.3,\,{+}1.3]$ & ${+}0.3$ & \scriptsize$[{+}0.1,\,{+}1.0]$\\
+NEC-max & $0.0$ & \scriptsize$[0.0,\,0.0]$ & $0.0$ & \scriptsize$[0.0,\,0.0]$ & $0.0$ & \scriptsize$[0.0,\,0.0]$\\
+Power, $\gamma=-0.5$ & ${-}8.5$ & \scriptsize$[{-}9.8,\,{-}6.6]$ & ${-}4.4$ & \scriptsize$[{-}8.9,\,{-}1.7]$ & ${-}9.9$ & \scriptsize$[{-}22.9,\,{-}4.1]$\\
+ECI & ${-}4.2$ & \scriptsize$[{-}5.0,\,{-}3.1]$ & ${-}4.3$ & \scriptsize$[{-}5.6,\,{-}1.8]$ & ${+}0.4$ & \scriptsize$[{+}0.1,\,{+}0.9]$\\
+FC-reg & ${-}26.6$ & \scriptsize$[{-}33.7,\,{-}18.7]$ & ${-}8.0$ & \scriptsize$[{-}15.9,\,{-}2.0]$ & ${-}19.8$ & \scriptsize$[{-}40.4,\,{-}7.1]$\\
+\bottomrule
+\multicolumn{7}{@{}p{12.5cm}@{}}{\scriptsize The same 40 columns are used for every method. FC is omitted because it does not converge on two of the datasets.}
+\end{tabular}
+\end{table*}
+We drew 40 columns at random among those that have at least three partners and are not already linked to the weakest row, linked each in turn to the weakest row, and recomputed every ranking (Table~\ref{tab:weak}). The weakest row is the one with the lowest degree, with ties broken by the FC-reg score; it is the same row for every method. Under the summing methods the median column does not fall, and under PageRank and BiRank it gains 2 to 7 percentile points. Under FC-reg it loses 27 points on Trade, 8 on Pollination, and 20 on Movies, and the spread is wide: a quarter of the film columns lose more than 40 points. This is inequality \eqref{eq:weak} at work. It is the intended behavior when a weak partner is evidence of simplicity, and a liability when the link may be a data error.
+
+\subsection{What each design choice buys}\label{sec:tasks}
+\begin{figure*}[t]\centering\includegraphics[width=\textwidth]{fig_tasks.pdf}
+\caption{Three ranking tasks and one scaling task. (a) Correlation of country scores with GDP per capita, with 95\% bootstrap intervals. (b) Area under the plant-extinction curve when insects are removed from the highest score down, with ties broken at random. (c) Share of users whose held-out film appears in the top ten, mean and standard deviation over 10 random hold-outs; an asterisk marks methods that use the user's own films. (d) Total absolute error of a table estimated from a biased sample, as a share of the table total (mean of 200 samples).}\label{fig:tasks}\end{figure*}
+We then put the methods to use (Fig.~\ref{fig:tasks}). The first three tasks compare rankings. The fourth is a different kind of problem and is not a contest among the same methods.
+
+\emph{Income: which solution is read.} We correlated country scores with GDP per capita, averaged over the same years as the exports, 1998--2000. Rank correlation is used, so taking logarithms of GDP would change nothing. ECI does best, at 0.49, followed by FC at 0.34. The 95\% bootstrap interval for the difference, 0.05 to 0.25, excludes zero. ECI is the only method here that reads the second solution instead of the dominant one. One interpretation is that it separates types of economy while the others mostly reflect how many products a country exports, but this test does not establish that. Nor does it say anything about forecasting, for which FC was developed further \cite{gdp}.
+
+\emph{Ecosystem robustness: the coupling.} We removed insects from the most to the least important and recorded how fast plants lost all visitors, a standard test for pollination networks \cite{memmott,munoz}. Insects take the role of rows here, following \cite{munoz}. A larger area means that the ranking finds the critical species sooner. The weakest-link methods lead: FC at 0.835, FC-reg at 0.818, and the power map with $\gamma=-0.5$ at 0.797, against 0.529 for degree and 0.235 for random removal. FC does not converge on these data, so we checked that its result does not depend on when it is stopped: the area lies between 0.833 and 0.835 for every stopping point tested from 5 to 30\,000 cycles. Breaking ties at random changes it by less than 0.001, whereas the area for degree, which has many ties, ranges from 0.509 to 0.552. The ranking thus settles although the scores do not, in line with the finding of \cite{mazzolini} that good rankings for this task lie in the regime where scores collapse.
+
+\emph{Recommendation: the prior, and a little propagation.} For each user with at least five liked films, 659 of the 670, we hid one film at random and asked whether it appeared among the first ten suggestions. Rankings that ignore the user perform at the level of popularity, with hit rates of about 0.09, and the max hypergraph score is lower. Using the user's own films as the prior raises BiRank to 0.155 and PageRank to 0.130.
+
+Two baselines show where the gain comes from. With propagation switched off ($\alpha=\beta=0$) the hit rate is zero, because the prior covers only films the user has already seen. With a single pass through $S$ and back, which scores films by their normalized overlap with the user's films and has no parameter to tune, the hit rate is 0.179. This is above BiRank with the default damping of 0.85 in all ten hold-outs. The same pass through $A$ instead of $S$, that is, without degree normalization, gives 0.127 (``unnormalized pass'' in the figure).
+
+As a sensitivity check we varied the damping $\alpha=\beta$ on the same hold-outs. We did not use a separate validation set, so these values describe a trend and are not tuned results. The hit rate falls steadily as propagation lengthens: 0.179, 0.177, 0.173, 0.168, 0.155, and 0.127 for damping 0.1, 0.3, 0.5, 0.7, 0.85, and 0.95. The two ends are what theory suggests. For small damping the ranking of unseen films approaches that of the single pass, and as damping approaches 1 the scores drift toward degree (Appendix~\ref{app:birank}). The prior and some propagation are both needed, but on these data longer propagation hurts. Practice points the same way: Pixie uses short walks for focused recommendations and longer ones for exploration \cite{pixie}.
+
+\emph{Table repair: what is held fixed.} We drew biased samples of 2000 ratings from the 8 genre by 5 decade table and corrected them using the known totals. The total absolute error, averaged over 200 samples, fell from 0.535 to 0.426 when only the row totals were matched, to 0.340 when only the column totals were matched, and to 0.085 with IPFP, which matches both. That drop is an empirical result. A guarantee exists for a different measure: if the totals are correct and every cell that is positive in the true table is positive in the sample, IPFP cannot increase the divergence $I$ of the estimate from the true table \cite{csiszar}. We added 0.5 to every sampled count, so the condition holds here, and the divergence, as a share of the table total, fell from 0.233 to 0.009. A ranking has no totals to match and does not apply to this task.
+
+These are small demonstrations on one dataset each, with default parameters. They do not establish that a method is best for its field. They do show that each task rewards a different design choice, and the third shows that a simple baseline can beat the methods surveyed.
+
+\subsection{Cost and stability}
+Every method costs one pass over the links per half-step. On Movies the converging iterations took between 13 steps (power map, $\gamma=0.5$) and 145 steps (PageRank) and well under a second. When we deleted a random 10\% of the links, 30 times, the row rankings barely moved for all methods but one: on Pollination ECI had a mean correlation of 0.72 with the original and a minimum of $-0.65$, against means of at least 0.97 for the others. The likely cause is the one described in Section~\ref{sec:methods}. The second and third eigenvalues of its matrix are 0.819 and 0.797 on Pollination, so a small change can exchange them; on Trade they are 0.187 and 0.125, and the index is stable.
+
+\section{Choosing a Method}\label{sec:choose}
+\begin{table*}[t]
+\caption{Selection Guide}\label{tab:guide}
+\centering\footnotesize\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}L{4.4cm}L{3.2cm}L{4.4cm}L{4.4cm}@{}}
+\toprule
+\textbf{If you need\ldots}&\textbf{Start with}&\textbf{Check first}&\textbf{Reported uses}\\\midrule
+A baseline for any ranking&Degree&Nothing&All fields\\
+A table that matches known totals&IPFP&Condition \eqref{eq:hall}, by maximum flow&Census tables, migration \cite{lomax}; synthetic populations \cite{lovelace}\\
+A soft matching or balanced assignment&Sinkhorn--Knopp&Positive kernel; size of $\varepsilon$&Transport \cite{cuturi}; permutations \cite{mena}; clustering \cite{swav}\\
+Prestige by association&HITS&Connected graph; score concentration&Web search \cite{hits}; sports \cite{leznik}\\
+Relevance to a given user or seed set&BiRank or personalized PageRank, with one normalized pass as the baseline&Damping; whether iterating beats one pass&Recommendation \cite{birank,pixie}; genes, brain networks \cite{gleich}\\
+The main contrast between rows&ECI&Gap between second and third eigenvalues&Structure of economies \cite{eci}\\
+Capability, where weak partners are evidence&FC&Condition \eqref{eq:fccond}&Growth forecasting \cite{gdp}; species ranking \cite{munoz}\\
+The same on sparse data&FC-reg, or power map with $-1<\gamma<0$&Sensitivity to $\delta$ or $\gamma$&Ecology \cite{mazzolini}; trade \cite{servedio18}\\
+Importance of groups and members together&Hypergraph NEC&Degrees of the couplings ($\kappa$)&Baskets, tags \cite{nec}; protein complexes \cite{lawson}\\
+Categories learned from a stream&ART&Vigilance setting&Robotics and others \cite{artsurvey}\\\bottomrule
+\end{tabular}
+\end{table*}
+
+Table~\ref{tab:guide} condenses the survey into a guide. In practice four questions lead to a short list.
+\begin{enumerate}
+\item \emph{Is the answer a table or a ranking?} If totals are known and must be met, use IPFP or Sinkhorn--Knopp.
+\item \emph{Do you have prior information?} If so, use a method that accepts it. Test a single normalized pass first, and iterate further only if held-out data show a gain. Our evidence for this order is one dataset.
+\item \emph{What does a weak partner tell you?} If it is harmless, sum. If it is evidence against the node, use a weakest-link coupling. If you are unsure, use the power map and report how the ranking changes with $\gamma$.
+\item \emph{Is it size or type that you want?} Dominant solutions mostly follow size. ECI reads the main contrast.
+\end{enumerate}
+
+\subsection{Common mistakes}
+\begin{itemize}
+\item \textbf{Skipping the baseline.} If a ranking has a rank correlation of 0.99 with degree, report degree. If one pass does as well as iterating to convergence, use one pass.
+\item \textbf{Checking only one side.} Agreement on rows says little about columns (Fig.~\ref{fig:agree}).
+\item \textbf{Reading collapse as information.} Zeros from FC may mean that no solution exists. Run the flow test, work in logarithms, or regularize.
+\item \textbf{Stopping on small changes.} At the boundary of \eqref{eq:fccond} scores decay like a power law, so successive changes become small although the scores never settle. The rank order may still stabilize \cite{pugliese}.
+\item \textbf{Ignoring components.} HITS and SALSA need a connected graph for a well-defined comparison across nodes.
+\item \textbf{Confusing shared fixed points with shared behavior.} Two methods can have the same limit and different dynamics, or the same iteration and different meanings.
+\item \textbf{Expecting one method to transfer.} A method that is standard in one field embodies that field's question.
+\end{itemize}
+
+\section{Guarantees at a Glance}
+Table~\ref{tab:props} summarizes the conditions of Section~\ref{sec:methods}. The methods fall into three groups. Those with a prior, or with $\chi<1$, always work. Those at the critical value depend on the matrix: through connectivity for HITS, and through condition \eqref{eq:fccond} for FC. The scaling methods depend on whether the requested totals are attainable.
+
+\begin{table*}[t]
+\caption{Convergence Guarantees}\label{tab:props}
+\centering\footnotesize\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}L{2.7cm}L{5.3cm}L{3.9cm}L{2.5cm}L{1.7cm}@{}}
+\toprule
+\textbf{Method}&\textbf{Unique positive solution if}&\textbf{Rate per full cycle}&\textbf{Weakest link?}&\textbf{Theorem}\\\midrule
+IPFP, Sinkhorn--Knopp&totals attainable on the support (limit matrix); strictly attainable and connected (factors)&geometric when strictly attainable \cite{knight}; explicit if $A>0$ \cite{franklin}&in the factors, not in the matrix&\ref{th:ipfp}\\
+HITS&connected graph&$(\sigma_2/\sigma_1)^2$, asymptotic&no&\ref{th:hits}\\
+SALSA&connected graph&closed form&no&\ref{th:salsa}\\
+PageRank&always, $\alpha<1$&$\alpha$ per step&no&\ref{th:pr}\\
+BiRank&always, $\alpha,\beta<1$&$\alpha\beta$&no&\ref{th:birank}\\
+ECI&not positive; unique up to sign if $\lambda_2$ is simple&direct eigensolver&no&---\\
+Fitness--Complexity&condition \eqref{eq:fccond}, connected graph&geometric&yes, \eqref{eq:weak}&\ref{th:fc}\\
+FC-reg&always, $\delta>0$&explicit in $\delta$ \cite{deniskin}&yes&\cite{deniskin}\\
+Power map&always, $|\gamma|<1$&$\gamma^2$&graded, if $\gamma<0$&\ref{th:power}\\
+Hypergraph NEC&$\kappa<1$, or $\kappa=1$ and connected&linear if $\kappa<1$&no&\ref{th:nec}\\\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Open Problems}
+\textbf{Rates that can be known in advance.} For FC the geometric rate is set by the second singular value of the limiting matrix \cite{knight}, which is available only after convergence. A bound in terms of the slack in \eqref{eq:fccond} would tell users how long to wait.
+
+\textbf{What happens beyond the boundary.} When \eqref{eq:fccond} fails, which scores vanish, how fast, and in what order is known for block matrices \cite{pugliese} and open in general. The good performance of the collapsed ranking in Fig.~\ref{fig:tasks}(b) makes this a practical question.
+
+\textbf{Choosing the exponent.} The power map turns a choice between methods into the choice of a number. There is little guidance on setting $\gamma$ from data.
+
+\textbf{Uncertainty.} These methods return point scores. Weakest-link methods react strongly to single links (Table~\ref{tab:weak}), so standard errors or stability intervals should accompany their rankings.
+
+\textbf{Weakest links in groups.} A hypergraph version of FC, in which a group is only as strong as its weakest member, lies outside current theory.
+
+\textbf{Shared benchmarks.} Our tasks use one dataset each. A common benchmark covering several fields would show how far the pattern holds.
+
+\section{Conclusion}
+The algorithms surveyed here come from fields that seldom read each other, yet they share one form and differ in a handful of design choices. On Q1, we found that the coupling, the normalization, the prior, the solution that is read, and the order of interaction are enough to tell them apart, and that several are special or limiting cases of others. On Q2, each has a precise condition under which its answer exists and is unique, and for the scaling methods and Fitness--Complexity that condition can be tested before iterating. On Q3, the choice affects one side of the network much less than the other, where it can reverse the ranking, and different tasks reward different choices, including the choice not to iterate at all.
+
+The practical message is modest. Before applying the algorithm your field has taught you, ask what a neighbor should contribute, whether you have prior knowledge, and what must be held fixed. The answers may point to a method from someone else's field.
+
+\appendices
+\section{BiRank Without an Informative Prior}\label{app:birank}
+Let the graph be connected and take $\alpha=\beta$. Eliminating $y$ gives $x=(I-\alpha^2SS^{\top})^{-1}b_\alpha$ with $b_\alpha=(1-\alpha)(x^0+\alpha Sy^0)$. The matrix $SS^{\top}$ is symmetric with largest eigenvalue 1, which is simple by connectivity, and eigenvector $\sqrt d$, since $S^{\top}\sqrt d=\sqrt e$ and $S\sqrt e=\sqrt d$. Write $b_\alpha=(1-\alpha)c_\alpha$ with $c_\alpha=x^0+\alpha Sy^0$, which stays bounded. The component of $x$ along $\sqrt d$ is that of $c_\alpha$ times $(1-\alpha)/(1-\alpha^2)=1/(1+\alpha)$, which tends to $1/2$. If $\lambda<1$ is the second largest eigenvalue of $SS^{\top}$, every other component is at most $(1-\alpha)/(1-\alpha^2\lambda)\le(1-\alpha)/(1-\lambda)$ times that of $c_\alpha$, and so tends to zero. The component of $c_\alpha$ along $\sqrt d$ has a positive limit when the priors are nonnegative and not both zero. Hence $x/\|x\|\to\sqrt d/\|\sqrt d\|$, and the ranking tends to the degree ranking wherever degrees differ. The columns are treated in the same way.
+
+\section{Fitness--Complexity as Matrix Scaling}\label{app:fc}
+\begin{proposition}\label{prop:fc}
+Let $A$ be binary without zero rows or columns, let $(F^{(t)},Q^{(t)})$ be the Fitness--Complexity iterates with simultaneous updates from a positive start, and let $u^{(t)}=1/F^{(t)}$. Up to a positive scalar at each step, the two sequences
+\begin{equation*}
+u^{(0)}\to Q^{(1)}\to u^{(2)}\to\cdots,\qquad Q^{(0)}\to u^{(1)}\to Q^{(2)}\to\cdots
+\end{equation*}
+are Sinkhorn--Knopp sequences with row totals $n$ and column totals $m$.
+\end{proposition}
+\begin{proof}
+The updates are $Q^{(t+1)}\propto1/(A^{\top}u^{(t)})$ and $u^{(t+1)}=1/F^{(t+1)}\propto1/(AQ^{(t)})$. The Sinkhorn--Knopp half-steps are $v=m/(A^{\top}u)$ and $u=n/(Av)$. Each FC half-step is thus a scaling half-step times a scalar. Both maps are homogeneous of degree $-1$, so a scalar in the argument reappears only as a scalar in the value, and the claim follows by induction.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{th:fc}]
+By Proposition~\ref{prop:fc}, positive fixed points correspond to positive scalings of $A$ to row totals $n$ and column totals $m$. By Theorem~\ref{th:ipfp}(b) and the remark on strict inequality after \eqref{eq:hall}, one exists if and only if $n|S|<m|N(S)|$ for every nonempty proper $S$, which is \eqref{eq:fccond}, and it is unique up to scale. For convergence, repeat each row of $A$ $n$ times and each column $m$ times. This turns the problem into a square one with equal totals, whose matrix has total support exactly when \eqref{eq:fccond} holds. Under total support the scaled matrices converge linearly \cite{knight,soules}. On the support, $\ln X_{ij}-\ln A_{ij}=\ln u_i+\ln v_j$, and because the graph is connected this determines $u$ and $v$ up to one scalar, so the scores converge linearly as well. Both chains share the unique limit.
+
+Suppose \eqref{eq:fccond} fails. One full cycle without normalization is $T(F)=A\bigl(1/(A^{\top}(1/F))\bigr)$. It is increasing in $F$ and homogeneous of degree one, hence nonexpansive in $d_H$. In logarithmic coordinates modulo constants, the positive vectors form a finite-dimensional space $V$ on which $d_H$ is a norm, and $T$ becomes a nonexpansive map $\tau:V\to V$. We use the following fact: if some orbit $z_t=\tau^t(z_0)$ is bounded, then $\tau$ has a fixed point. To see this, let $c(z)=\limsup_{t}\|z_t-z\|$. The function $c$ is convex, continuous, and tends to infinity with $\|z\|$, so its set of minimizers $K$ is nonempty, convex, and compact. Since $\|z_{t+1}-\tau(z)\|\le\|z_t-z\|$, we have $c(\tau(z))\le c(z)$, so $\tau$ maps $K$ into itself, and Brouwer's theorem gives a fixed point in $K$. The orbit itself need not converge to it. (See \cite{lemmens} for the general theory.) Now, if the ratio of the largest to the smallest fitness stayed bounded, the orbit would be bounded in $d_H$ and $T$ would have a positive eigenvector, that is, FC would have a positive fixed point. This contradicts the first part.
+\end{proof}
+
+\section{Power Couplings}
+\begin{proof}[Proof of Theorem~\ref{th:power}]
+The map $x_i\mapsto\omega_ix_i^{p}$ with $\omega_i>0$ multiplies $d_H$ by $|p|$. A nonnegative matrix without zero rows does not increase $d_H$, and rescaling a vector does not change it. One full cycle therefore contracts $d_H$ on the positive vectors of unit sum by a factor of at most $\chi<1$. This space is complete under $d_H$ \cite{lemmens}, so Banach's theorem gives a unique fixed point and convergence at the stated rate. With simultaneous updates the argument applies to the even and odd steps separately, and both have the same limit.
+\end{proof}
+
+\section*{Data and Code}
+All data are public. The scripts that produce every table and figure, with tests of the implementations against closed forms and brute-force enumeration, are available at \url{https://github.com/DalilaR/bipartite-normalization-survey}. A script there downloads the data from their public sources, and fixed random seeds reproduce the reported numbers.
+
+\section*{Acknowledgment}
+This article grew out of an earlier manuscript by the author, ``A Survey of Bipartite Normalization Algorithms,'' which presented these algorithms together with theorems connecting them. The choice of methods reflects the author's own path. Her master's thesis applied adaptive resonance theory to primer selection, she has collaborated with developers of the Fitness--Complexity approach, and she had studied PageRank and its use in recommendation. She found the other methods through her own research while working with Fitness--Complexity, and she ran her own experiments with Fitness--Complexity, Sinkhorn--Knopp, and BiRank. The results of those experiments are not reported here. The author set the purpose, audience, and scope of the present version and directed its revisions.
+
+The author used an AI system, Claude (Anthropic), to review and correct the earlier manuscript and to develop it into its present form. Claude reorganized the material and redrafted the text in all sections, checked and corrected mathematical statements and references, and suggested additional references. It drafted the worked example, the selection guide, and the derivations in the appendices. It also designed and ran the experiments in Section~\ref{sec:exp}, wrote the code, and prepared the figures and tables. The author takes full responsibility for the content.
+
+\begin{thebibliography}{99}\footnotesize
+\bibitem{deming} W. E. Deming and F. F. Stephan, ``On a least squares adjustment of a sampled frequency table when the expected marginal totals are known,'' \emph{Ann. Math. Statist.}, vol. 11, no. 4, pp. 427--444, 1940, doi: 10.1214/aoms/1177731829.
+\bibitem{hits} J. M. Kleinberg, ``Authoritative sources in a hyperlinked environment,'' \emph{J. ACM}, vol. 46, no. 5, pp. 604--632, 1999, doi: 10.1145/324133.324140.
+\bibitem{pagerank} L. Page, S. Brin, R. Motwani, and T. Winograd, ``The PageRank citation ranking: Bringing order to the web,'' Stanford InfoLab, Stanford Univ., Stanford, CA, USA, Tech. Rep. 1999-66, 1999.
+\bibitem{salsa} R. Lempel and S. Moran, ``SALSA: The stochastic approach for link-structure analysis,'' \emph{ACM Trans. Inf. Syst.}, vol. 19, no. 2, pp. 131--160, 2001, doi: 10.1145/382979.383041.
+\bibitem{eci} C. A. Hidalgo and R. Hausmann, ``The building blocks of economic complexity,'' \emph{Proc. Nat. Acad. Sci. USA}, vol. 106, no. 26, pp. 10570--10575, 2009, doi: 10.1073/pnas.0900943106.
+\bibitem{fc} A. Tacchella, M. Cristelli, G. Caldarelli, A. Gabrielli, and L. Pietronero, ``A new metrics for countries' fitness and products' complexity,'' \emph{Sci. Rep.}, vol. 2, Art. no. 723, 2012, doi: 10.1038/srep00723.
+\bibitem{sk} R. Sinkhorn and P. Knopp, ``Concerning nonnegative matrices and doubly stochastic matrices,'' \emph{Pacific J. Math.}, vol. 21, no. 2, pp. 343--348, 1967, doi: 10.2140/pjm.1967.21.343.
+\bibitem{cuturi} M. Cuturi, ``Sinkhorn distances: Lightspeed computation of optimal transport,'' in \emph{Proc. Adv. Neural Inf. Process. Syst.}, vol. 26, 2013, pp. 2292--2300.
+\bibitem{birank} X. He, M. Gao, M.-Y. Kan, and D. Wang, ``BiRank: Towards ranking on bipartite graphs,'' \emph{IEEE Trans. Knowl. Data Eng.}, vol. 29, no. 1, pp. 57--71, 2017, doi: 10.1109/TKDE.2016.2611584.
+\bibitem{vigna} S. Vigna, ``Spectral ranking,'' \emph{Netw. Sci.}, vol. 4, no. 4, pp. 433--445, 2016, doi: 10.1017/nws.2016.21.
+\bibitem{langville} A. N. Langville and C. D. Meyer, ``A survey of eigenvector methods for web information retrieval,'' \emph{SIAM Rev.}, vol. 47, no. 1, pp. 135--161, 2005, doi: 10.1137/S0036144503424786.
+\bibitem{borodin05} A. Borodin, G. O. Roberts, J. S. Rosenthal, and P. Tsaparas, ``Link analysis ranking: Algorithms, theory, and experiments,'' \emph{ACM Trans. Internet Technol.}, vol. 5, no. 1, pp. 231--297, 2005, doi: 10.1145/1052934.1052942.
+\bibitem{gleich} D. F. Gleich, ``PageRank beyond the web,'' \emph{SIAM Rev.}, vol. 57, no. 3, pp. 321--363, 2015, doi: 10.1137/140976649.
+\bibitem{liao} H. Liao, M. S. Mariani, M. Medo, Y.-C. Zhang, and M.-Y. Zhou, ``Ranking in evolving complex networks,'' \emph{Phys. Rep.}, vol. 689, pp. 1--54, 2017, doi: 10.1016/j.physrep.2017.05.001.
+\bibitem{idel} M. Idel, ``A review of matrix scaling and Sinkhorn's normal form for matrices and positive maps,'' 2016, \emph{arXiv:1609.06349}.
+\bibitem{peyre} G. Peyr\'e and M. Cuturi, ``Computational optimal transport: With applications to data science,'' \emph{Found. Trends Mach. Learn.}, vol. 11, no. 5--6, pp. 355--607, 2019, doi: 10.1561/2200000073.
+\bibitem{artsurvey} L. E. Brito da Silva, I. Elnabarawy, and D. C. Wunsch II, ``A survey of adaptive resonance theory neural network models for engineering applications,'' \emph{Neural Netw.}, vol. 120, pp. 167--203, 2019, doi: 10.1016/j.neunet.2019.09.012.
+\bibitem{mazzilli} D. Mazzilli, M. S. Mariani, F. Morone, and A. Patelli, ``Equivalence between the Fitness-Complexity and the Sinkhorn-Knopp algorithms,'' \emph{J. Phys. Complex.}, vol. 5, no. 1, Art. no. 015010, 2024, doi: 10.1088/2632-072X/ad2697.
+\bibitem{pugliese} E. Pugliese, A. Zaccaria, and L. Pietronero, ``On the convergence of the Fitness-Complexity algorithm,'' \emph{Eur. Phys. J. Spec. Top.}, vol. 225, no. 10, pp. 1893--1911, 2016, doi: 10.1140/epjst/e2015-50118-1.
+\bibitem{torok} J. T\"or\"ok, T. Shimada, F. Ogushi, K. Tunyogi, J. Kert\'esz, and K. Kaski, ``Convergence criteria for self-consistent measures in bipartite networks,'' \emph{Phys. Rev. E}, vol. 114, no. 4, Art. no. 044317, 2026, doi: 10.1103/s1kf-3dvn.
+\bibitem{gautier} A. Gautier, F. Tudisco, and M. Hein, ``The Perron--Frobenius theorem for multihomogeneous mappings,'' \emph{SIAM J. Matrix Anal. Appl.}, vol. 40, no. 3, pp. 1179--1205, 2019, doi: 10.1137/18M1165037.
+\bibitem{chizat} L. Chizat, G. Peyr\'e, B. Schmitzer, and F.-X. Vialard, ``Scaling algorithms for unbalanced optimal transport problems,'' \emph{Math. Comp.}, vol. 87, no. 314, pp. 2563--2609, 2018, doi: 10.1090/mcom/3303.
+\bibitem{mazzolini} A. Mazzolini, M. Caselle, and M. Osella, ``Ranking nodes in bipartite systems with a non-linear iterative map,'' \emph{Commun. Phys.}, vol. 8, Art. no. 148, 2025, doi: 10.1038/s42005-025-02073-6.
+\bibitem{nec} F. Tudisco and D. J. Higham, ``Node and edge nonlinear eigenvector centrality for hypergraphs,'' \emph{Commun. Phys.}, vol. 4, Art. no. 201, 2021, doi: 10.1038/s42005-021-00704-2.
+\bibitem{leznik} M. Leznik, ``Hubs and authorities of the English Premier League for 2010--2011,'' 2013, \emph{arXiv:1304.0727}.
+\bibitem{tang} Q. Tang, J. Xiao, and K. Wu, ``A novel evidence combination method based on stochastic approach for link-structure analysis algorithm and Lance--Williams distance,'' \emph{PeerJ Comput. Sci.}, vol. 9, Art. no. e1307, 2023, doi: 10.7717/peerj-cs.1307.
+\bibitem{sciarra} C. Sciarra, G. Chiarotti, L. Ridolfi, and F. Laio, ``Reconciling contrasting views on economic complexity,'' \emph{Nature Commun.}, vol. 11, Art. no. 3352, 2020, doi: 10.1038/s41467-020-16992-1.
+\bibitem{itemrank} M. Gori and A. Pucci, ``ItemRank: A random-walk based scoring algorithm for recommender engines,'' in \emph{Proc. 20th Int. Joint Conf. Artif. Intell.}, 2007, pp. 2766--2770.
+\bibitem{pixie} C. Eksombatchai \emph{et al.}, ``Pixie: A system for recommending 3+ billion items to 200+ million users in real-time,'' in \emph{Proc. World Wide Web Conf.}, 2018, pp. 1775--1784, doi: 10.1145/3178876.3186183.
+\bibitem{wtf} P. Gupta, A. Goel, J. Lin, A. Sharma, D. Wang, and R. Zadeh, ``WTF: The who to follow service at Twitter,'' in \emph{Proc. 22nd Int. Conf. World Wide Web}, 2013, pp. 505--514, doi: 10.1145/2488388.2488433.
+\bibitem{cohits} H. Deng, M. R. Lyu, and I. King, ``A generalized Co-HITS algorithm and its application to bipartite graphs,'' in \emph{Proc. 15th ACM SIGKDD Int. Conf. Knowl. Discovery Data Mining}, 2009, pp. 239--248, doi: 10.1145/1557019.1557051.
+\bibitem{birankr} K.-C. Yang, B. Aronson, and Y.-Y. Ahn, ``BiRank: Fast and flexible ranking on bipartite networks with R and Python,'' \emph{J. Open Source Softw.}, vol. 5, no. 51, Art. no. 2315, 2020, doi: 10.21105/joss.02315.
+\bibitem{lightgcn} X. He, K. Deng, X. Wang, Y. Li, Y. Zhang, and M. Wang, ``LightGCN: Simplifying and powering graph convolution network for recommendation,'' in \emph{Proc. 43rd Int. ACM SIGIR Conf. Res. Develop. Inf. Retr.}, 2020, pp. 639--648, doi: 10.1145/3397271.3401063.
+\bibitem{csiszar} I. Csisz\'ar, ``$I$-divergence geometry of probability distributions and minimization problems,'' \emph{Ann. Probab.}, vol. 3, no. 1, pp. 146--158, 1975, doi: 10.1214/aop/1176996454.
+\bibitem{menon} M. V. Menon and H. Schneider, ``The spectrum of a nonlinear operator associated with a matrix,'' \emph{Linear Algebra Appl.}, vol. 2, no. 3, pp. 321--334, 1969, doi: 10.1016/0024-3795(69)90034-2.
+\bibitem{franklin} J. Franklin and J. Lorenz, ``On the scaling of multidimensional matrices,'' \emph{Linear Algebra Appl.}, vol. 114--115, pp. 717--735, 1989, doi: 10.1016/0024-3795(89)90490-4.
+\bibitem{lomax} N. Lomax and P. Norman, ``Estimating population attribute values in a table: `Get me started in' iterative proportional fitting,'' \emph{Prof. Geogr.}, vol. 68, no. 3, pp. 451--461, 2016, doi: 10.1080/00330124.2015.1099449.
+\bibitem{lovelace} R. Lovelace, M. Birkin, D. Ballas, and E. van Leeuwen, ``Evaluating the performance of iterative proportional fitting for spatial microsimulation: New tests for an established technique,'' \emph{J. Artif. Soc. Soc. Simul.}, vol. 18, no. 2, Art. no. 21, 2015, doi: 10.18564/jasss.2768.
+\bibitem{mena} G. Mena, D. Belanger, S. Linderman, and J. Snoek, ``Learning latent permutations with Gumbel-Sinkhorn networks,'' in \emph{Proc. Int. Conf. Learn. Represent.}, 2018.
+\bibitem{swav} M. Caron, I. Misra, J. Mairal, P. Goyal, P. Bojanowski, and A. Joulin, ``Unsupervised learning of visual features by contrasting cluster assignments,'' in \emph{Proc. Adv. Neural Inf. Process. Syst.}, vol. 33, 2020. [Online]. Available: \url{https://arxiv.org/abs/2006.09882}
+\bibitem{servedio18} V. D. P. Servedio, P. Butt\`a, D. Mazzilli, A. Tacchella, and L. Pietronero, ``A new and stable estimation method of country economic fitness and product complexity,'' \emph{Entropy}, vol. 20, no. 10, Art. no. 783, 2018, doi: 10.3390/e20100783.
+\bibitem{deniskin} N. Deniskin and M. Benzi, ``Convergence and acceleration of a nonlinear fixed-point iteration for computing the Fitness Centrality of general graphs,'' 2026, \emph{arXiv:2608.28634}.
+\bibitem{gdp} A. Tacchella, D. Mazzilli, and L. Pietronero, ``A dynamical systems approach to gross domestic product forecasting,'' \emph{Nature Phys.}, vol. 14, no. 8, pp. 861--865, 2018, doi: 10.1038/s41567-018-0204-y.
+\bibitem{munoz} V. Dom\'inguez-Garc\'ia and M. A. Mu\~noz, ``Ranking species in mutualistic networks,'' \emph{Sci. Rep.}, vol. 5, Art. no. 8182, 2015, doi: 10.1038/srep08182.
+\bibitem{mariani} M. S. Mariani, A. Vidmer, M. Medo, and Y.-C. Zhang, ``Measuring economic complexity of countries and products: Which metric to use?'' \emph{Eur. Phys. J. B}, vol. 88, no. 11, Art. no. 293, 2015, doi: 10.1140/epjb/e2015-60298-7.
+\bibitem{lawson} S. Lawson, D. Donovan, and J. Lefevre, ``An application of node and edge nonlinear hypergraph centrality to a protein complex hypernetwork,'' \emph{PLOS ONE}, vol. 19, no. 10, Art. no. e0311433, 2024, doi: 10.1371/journal.pone.0311433.
+\bibitem{art} G. A. Carpenter and S. Grossberg, ``A massively parallel architecture for a self-organizing neural pattern recognition machine,'' \emph{Comput. Vis. Graph. Image Process.}, vol. 37, no. 1, pp. 54--115, 1987, doi: 10.1016/S0734-189X(87)80014-2.
+\bibitem{fuzzyart} G. A. Carpenter, S. Grossberg, and D. B. Rosen, ``Fuzzy ART: Fast stable learning and categorization of analog patterns by an adaptive resonance system,'' \emph{Neural Netw.}, vol. 4, no. 6, pp. 759--771, 1991, doi: 10.1016/0893-6080(91)90056-B.
+\bibitem{primers} D. Benachenhou, M. Cader, H. Szu, L. Medsker, C. Wittwer, and D. Garling, ``AIDS viral DNA amplification by polymerase chain reaction employing primers selected by AI expert system and an ART neural network,'' in \emph{Proc. 3rd Annu. IEEE Symp. Comput.-Based Med. Syst.}, 1990, pp. 504--511, doi: 10.1109/CBMSYS.1990.109440.
+\bibitem{vargas} M. Vargas, ``Economiccomplexity: Computational methods for economic complexity,'' \emph{J. Open Source Softw.}, vol. 5, no. 46, Art. no. 1866, 2020, doi: 10.21105/joss.01866.
+\bibitem{balassa} B. Balassa, ``Trade liberalisation and `revealed' comparative advantage,'' \emph{Manchester School}, vol. 33, no. 2, pp. 99--123, 1965, doi: 10.1111/j.1467-9957.1965.tb00050.x.
+\bibitem{kato} M. Kato, T. Makutani, T. Inoue, and T. Itino, ``Insect-flower relationship in the primary beech forest of Ashu, Kyoto: An overview of the flowering phenology and seasonal pattern of insect visits,'' \emph{Contrib. Biol. Lab. Kyoto Univ.}, vol. 27, pp. 309--375, 1990.
+\bibitem{dormann} C. F. Dormann, J. Fr\"und, N. Bl\"uthgen, and B. Gruber, ``Indices, graphs and null models: Analyzing bipartite ecological networks,'' \emph{Open Ecol. J.}, vol. 2, no. 1, pp. 7--24, 2009, doi: 10.2174/1874213000902010007.
+\bibitem{movielens} F. M. Harper and J. A. Konstan, ``The MovieLens datasets: History and context,'' \emph{ACM Trans. Interact. Intell. Syst.}, vol. 5, no. 4, pp. 1--19, 2015, doi: 10.1145/2827872.
+\bibitem{memmott} J. Memmott, N. M. Waser, and M. V. Price, ``Tolerance of pollination networks to species extinctions,'' \emph{Proc. Roy. Soc. London B}, vol. 271, no. 1557, pp. 2605--2611, 2004, doi: 10.1098/rspb.2004.2909.
+\bibitem{knight} P. A. Knight, ``The Sinkhorn--Knopp algorithm: Convergence and applications,'' \emph{SIAM J. Matrix Anal. Appl.}, vol. 30, no. 1, pp. 261--275, 2008, doi: 10.1137/060659624.
+\bibitem{soules} G. W. Soules, ``The rate of convergence of Sinkhorn balancing,'' \emph{Linear Algebra Appl.}, vol. 150, pp. 3--40, 1991, doi: 10.1016/0024-3795(91)90157-R.
+\bibitem{lemmens} B. Lemmens and R. D. Nussbaum, \emph{Nonlinear Perron--Frobenius Theory} (Cambridge Tracts in Mathematics 189). Cambridge, U.K.: Cambridge Univ. Press, 2012, doi: 10.1017/CBO9781139026079.
+\end{thebibliography}
+
+\begin{IEEEbiographynophoto}{Dalila Benachenhou}
+holds M.S. degrees in statistics and in computer science from American University, where her computer science thesis applied adaptive resonance theory neural networks to PCR primer selection. She has more than 35 years of experience in applied analytics and artificial intelligence, taught statistical packages at the George Washington University for six years, and runs Melange Research, Inc. She now works on customs fraud detection at KIBO Laboratories in Reston, VA, USA. Her recent work includes a 2025 paper on machine learning for impact investment, written with developers of the Fitness--Complexity approach, to which she contributed on machine learning operations.
+\end{IEEEbiographynophoto}
+\end{document}

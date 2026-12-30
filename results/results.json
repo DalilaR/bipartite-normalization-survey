@@ -1,0 +1,641 @@
+{
+ "structure": {
+  "Trade": {
+   "m": 185,
+   "n": 785,
+   "links": 28118,
+   "density": 0.1936,
+   "support": "full",
+   "witness": 0,
+   "witness_neigh": 0,
+   "fc_conv": true,
+   "fc_it": 27,
+   "fc_spread": 2.1,
+   "fr_conv": true,
+   "fr_it": 23,
+   "reg_it": 24,
+   "rho_reg_rows": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "rho_reg_cols": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "Pollination": {
+   "m": 90,
+   "n": 678,
+   "links": 1205,
+   "density": 0.0197,
+   "support": "none",
+   "witness": 63,
+   "witness_neigh": 122,
+   "fc_conv": false,
+   "fc_it": 3000,
+   "fc_spread": 9052.1,
+   "fr_conv": false,
+   "fr_it": 5000,
+   "reg_it": 105,
+   "rho_reg_rows": [
+    1.0,
+    1.0,
+    0.999,
+    0.995
+   ],
+   "rho_reg_cols": [
+    1.0,
+    1.0,
+    1.0,
+    0.999
+   ]
+  },
+  "Movies": {
+   "m": 670,
+   "n": 6169,
+   "links": 51567,
+   "density": 0.0125,
+   "support": "none",
+   "witness": 502,
+   "witness_neigh": 2804,
+   "fc_conv": false,
+   "fc_it": 3000,
+   "fc_spread": 6912.8,
+   "fr_conv": false,
+   "fr_it": 5000,
+   "reg_it": 93,
+   "rho_reg_rows": [
+    1.0,
+    1.0,
+    1.0,
+    0.999
+   ],
+   "rho_reg_cols": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  }
+ },
+ "iters_Trade": {
+  "Degree/SALSA": [
+   0,
+   0.0
+  ],
+  "HITS": [
+   14,
+   0.001
+  ],
+  "PageRank": [
+   143,
+   0.008
+  ],
+  "BiRank": [
+   64,
+   0.007
+  ],
+  "ECI": [
+   0,
+   0.02
+  ],
+  "Power +0.5": [
+   10,
+   0.001
+  ],
+  "Power -0.5": [
+   11,
+   0.001
+  ],
+  "NEC-max": [
+   12,
+   0.001
+  ],
+  "FC": [
+   27,
+   0.008
+  ],
+  "FC-reg": [
+   24,
+   0.002
+  ]
+ },
+ "iters_Pollination": {
+  "Degree/SALSA": [
+   0,
+   0.0
+  ],
+  "HITS": [
+   39,
+   0.002
+  ],
+  "PageRank": [
+   145,
+   0.002
+  ],
+  "BiRank": [
+   63,
+   0.003
+  ],
+  "ECI": [
+   0,
+   0.006
+  ],
+  "Power +0.5": [
+   18,
+   0.001
+  ],
+  "Power -0.5": [
+   20,
+   0.001
+  ],
+  "NEC-max": [
+   23,
+   0.001
+  ],
+  "FC": [
+   3000,
+   0.208
+  ],
+  "FC-reg": [
+   105,
+   0.002
+  ]
+ },
+ "iters_Movies": {
+  "Degree/SALSA": [
+   0,
+   0.0
+  ],
+  "HITS": [
+   17,
+   0.002
+  ],
+  "PageRank": [
+   145,
+   0.02
+  ],
+  "BiRank": [
+   64,
+   0.01
+  ],
+  "ECI": [
+   0,
+   0.016
+  ],
+  "Power +0.5": [
+   13,
+   0.002
+  ],
+  "Power -0.5": [
+   18,
+   0.003
+  ],
+  "NEC-max": [
+   59,
+   0.009
+  ],
+  "FC": [
+   3000,
+   6.664
+  ],
+  "FC-reg": [
+   93,
+   0.012
+  ]
+ },
+ "gdp": {
+  "Degree/SALSA": 0.267,
+  "HITS": 0.236,
+  "PageRank": 0.281,
+  "BiRank": 0.27,
+  "ECI": 0.489,
+  "Power +0.5": 0.244,
+  "Power -0.5": 0.297,
+  "NEC-max": 0.27,
+  "FC": 0.342,
+  "FC-reg": 0.286
+ },
+ "top": {
+  "Degree/SALSA": [
+   "ita",
+   "esp",
+   "deu",
+   "cze",
+   "bel",
+   "aut",
+   "pol",
+   "usa",
+   "fra",
+   "svn"
+  ],
+  "HITS": [
+   "ita",
+   "cze",
+   "esp",
+   "deu",
+   "bel",
+   "pol",
+   "aut",
+   "svn",
+   "fra",
+   "svk"
+  ],
+  "PageRank": [
+   "deu",
+   "esp",
+   "ita",
+   "cze",
+   "bel",
+   "aut",
+   "usa",
+   "fra",
+   "pol",
+   "svn"
+  ],
+  "BiRank": [
+   "esp",
+   "ita",
+   "deu",
+   "cze",
+   "bel",
+   "aut",
+   "pol",
+   "usa",
+   "fra",
+   "svn"
+  ],
+  "ECI": [
+   "jpn",
+   "gbr",
+   "deu",
+   "usa",
+   "swe",
+   "smr",
+   "che",
+   "fra",
+   "sgp",
+   "aut"
+  ],
+  "Power +0.5": [
+   "ita",
+   "esp",
+   "cze",
+   "deu",
+   "bel",
+   "pol",
+   "aut",
+   "svn",
+   "fra",
+   "usa"
+  ],
+  "Power -0.5": [
+   "deu",
+   "ita",
+   "esp",
+   "cze",
+   "bel",
+   "usa",
+   "aut",
+   "fra",
+   "pol",
+   "gbr"
+  ],
+  "NEC-max": [
+   "ita",
+   "esp",
+   "deu",
+   "cze",
+   "bel",
+   "aut",
+   "pol",
+   "usa",
+   "fra",
+   "svn"
+  ],
+  "FC": [
+   "deu",
+   "usa",
+   "ita",
+   "esp",
+   "fra",
+   "gbr",
+   "jpn",
+   "aut",
+   "cze",
+   "bel"
+  ],
+  "FC-reg": [
+   "deu",
+   "ita",
+   "esp",
+   "cze",
+   "bel",
+   "aut",
+   "usa",
+   "fra",
+   "pol",
+   "svn"
+  ]
+ },
+ "bottom": {
+  "Degree/SALSA": [
+   "ago",
+   "gnq",
+   "brn",
+   "bwa",
+   "gnb"
+  ],
+  "HITS": [
+   "ago",
+   "gnq",
+   "brn",
+   "kwt",
+   "bwa"
+  ],
+  "PageRank": [
+   "ago",
+   "gnq",
+   "brn",
+   "gnb",
+   "kwt"
+  ],
+  "BiRank": [
+   "ago",
+   "gnq",
+   "brn",
+   "bwa",
+   "gnb"
+  ],
+  "ECI": [
+   "gnq",
+   "nga",
+   "gnb",
+   "cod",
+   "png"
+  ],
+  "Power +0.5": [
+   "ago",
+   "gnq",
+   "brn",
+   "kwt",
+   "bwa"
+  ],
+  "Power -0.5": [
+   "ago",
+   "gnq",
+   "brn",
+   "gnb",
+   "kwt"
+  ],
+  "NEC-max": [
+   "ago",
+   "gnq",
+   "brn",
+   "kwt",
+   "gnb"
+  ],
+  "FC": [
+   "ago",
+   "gnq",
+   "brn",
+   "gnb",
+   "fsm"
+  ],
+  "FC-reg": [
+   "ago",
+   "gnq",
+   "brn",
+   "gnb",
+   "kwt"
+  ]
+ },
+ "ext": {
+  "Degree/SALSA": 0.5286,
+  "HITS": 0.3789,
+  "PageRank": 0.5909,
+  "BiRank": 0.769,
+  "ECI": 0.4914,
+  "Power +0.5": 0.4709,
+  "Power -0.5": 0.797,
+  "NEC-max": 0.6311,
+  "FC": 0.8351,
+  "FC-reg": 0.8182,
+  "Random": 0.2345
+ },
+ "ext_deg_range": [
+  0.509,
+  0.552
+ ],
+ "ext_cycles": {
+  "5": 0.8334,
+  "10": 0.8348,
+  "30": 0.8353,
+  "100": 0.8353,
+  "300": 0.8353,
+  "1000": 0.8352,
+  "3000": 0.8351,
+  "10000": 0.8351,
+  "30000": 0.8351
+ },
+ "witness_is_bottom": [
+  63,
+  62.5,
+  64.0
+ ],
+ "wl": [
+  [
+   "Trade",
+   "Degree/SALSA",
+   2.3,
+   2.1,
+   2.7
+  ],
+  [
+   "Trade",
+   "HITS",
+   0.1,
+   0.1,
+   0.3
+  ],
+  [
+   "Trade",
+   "PageRank",
+   3.7,
+   3.2,
+   4.5
+  ],
+  [
+   "Trade",
+   "BiRank",
+   4.6,
+   3.9,
+   5.6
+  ],
+  [
+   "Trade",
+   "ECI",
+   -4.2,
+   -5.0,
+   -3.1
+  ],
+  [
+   "Trade",
+   "Power +0.5",
+   0.5,
+   0.4,
+   0.8
+  ],
+  [
+   "Trade",
+   "Power -0.5",
+   -8.5,
+   -9.8,
+   -6.6
+  ],
+  [
+   "Trade",
+   "NEC-max",
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   "Trade",
+   "FC-reg",
+   -26.6,
+   -33.7,
+   -18.7
+  ],
+  [
+   "Pollination",
+   "Degree/SALSA",
+   2.0,
+   0.6,
+   3.2
+  ],
+  [
+   "Pollination",
+   "HITS",
+   0.1,
+   0.0,
+   0.2
+  ],
+  [
+   "Pollination",
+   "PageRank",
+   2.0,
+   0.7,
+   3.1
+  ],
+  [
+   "Pollination",
+   "BiRank",
+   2.9,
+   1.6,
+   5.2
+  ],
+  [
+   "Pollination",
+   "ECI",
+   -4.3,
+   -5.6,
+   -1.8
+  ],
+  [
+   "Pollination",
+   "Power +0.5",
+   0.7,
+   0.3,
+   1.3
+  ],
+  [
+   "Pollination",
+   "Power -0.5",
+   -4.4,
+   -8.9,
+   -1.7
+  ],
+  [
+   "Pollination",
+   "NEC-max",
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   "Pollination",
+   "FC-reg",
+   -8.0,
+   -15.9,
+   -2.0
+  ],
+  [
+   "Movies",
+   "Degree/SALSA",
+   2.4,
+   0.6,
+   7.0
+  ],
+  [
+   "Movies",
+   "HITS",
+   0.0,
+   0.0,
+   0.1
+  ],
+  [
+   "Movies",
+   "PageRank",
+   4.6,
+   1.1,
+   12.9
+  ],
+  [
+   "Movies",
+   "BiRank",
+   7.0,
+   2.1,
+   17.5
+  ],
+  [
+   "Movies",
+   "ECI",
+   0.4,
+   0.1,
+   0.9
+  ],
+  [
+   "Movies",
+   "Power +0.5",
+   0.3,
+   0.1,
+   1.0
+  ],
+  [
+   "Movies",
+   "Power -0.5",
+   -9.9,
+   -22.9,
+   -4.1
+  ],
+  [
+   "Movies",
+   "NEC-max",
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   "Movies",
+   "FC-reg",
+   -19.8,
+   -40.4,
+   -7.1
+  ]
+ ]
+}
