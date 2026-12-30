@@ -80,7 +80,7 @@ The datasets are downloaded from their public sources and are not included here.
 
 ## Use of AI
 
-The survey grew out of an earlier manuscript written by the author. An AI system, Claude (Anthropic), helped develop it into its present form, wrote the code, and ran the experiments. The author directed the work and takes full responsibility for the content. Details are in the paper's acknowledgment.
+The survey grew out of an earlier manuscript written by the author. An AI system, Claude (Anthropic), helped develop it into its present form, wrote the code, and ran the experiments. Gemini, Mistral, and Perplexity were used to critique drafts. The author directed the work and takes full responsibility for the content. Details are in the paper's acknowledgment.
 
 ## License
 
