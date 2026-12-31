@@ -3,7 +3,7 @@ message: "If you use this work, please cite it as below."
 type: software
 title: "Beyond the One True Algorithm: A Comparative Survey of Bipartite Normalization Methods and Where to Use Them (paper and code)"
 abstract: "A survey comparing algorithms that score or rescale two-sided data (HITS, SALSA, PageRank, BiRank, the Economic Complexity Index, Fitness-Complexity, IPFP and Sinkhorn-Knopp, power couplings, and hypergraph centrality), with a selection guide and the code for every table and figure."
-version: 1.0.0
+version: 2.0.0
 license: MIT
 repository-code: "https://github.com/DalilaR/bipartite-normalization-survey"
 authors:
@@ -21,3 +21,13 @@ keywords:
   - BiRank
   - economic complexity
   - recommender systems
+preferred-citation:
+  type: generic
+  title: "Beyond the One True Algorithm: A Comparative Survey of Bipartite Normalization Methods and Where to Use Them"
+  authors:
+    - family-names: Benachenhou
+      given-names: Dalila
+      affiliation: "Melange Research, Inc."
+  year: 2026
+  doi: 10.5281/zenodo.25779839
+  license: CC-BY-4.0

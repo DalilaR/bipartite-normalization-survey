@@ -46,7 +46,7 @@ for n,A in D.items():
             B=A.tolil(); B[w,j]=1; dl.append(100*(rankdata(f(B.tocsr())[1])[j]/N-rk[j]))
         q=np.percentile(dl,[50,25,75]).round(1)+0.; wl.append((n,k,*q))
 wl=pd.DataFrame(wl,columns=['data','method','median','q25','q75']); print(wl.to_string()); wl.to_csv('weaklink.csv',index=False)
-# ---------- 4 stability under 10% link removal
+# ---------- 4 stability under 10% link removal (Trade and Pollination; FC left out because it does not converge on Pollination)
 sb=[]
 for n,A in D.items():
     if n=='Movies': continue

@@ -1,15 +1,14 @@
 import json, pandas as pd, numpy as np, seaborn as sns, matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
 plt.rcParams.update({'font.family':'serif','font.serif':['Times New Roman','Nimbus Roman','TeX Gyre Termes','DejaVu Serif'],'font.size':8,'pdf.fonttype':42})
 nm={'Degree/SALSA':'Degree/SALSA','Power +0.5':'Power +0.5','Power -0.5':'Power −0.5'}
-fig,ax=plt.subplots(2,3,figsize=(7.16,5.0),sharex=True,sharey=True)
+fig,ax=plt.subplots(2,3,figsize=(7.16,4.3),sharex=True,sharey=True,layout='constrained')
 for j,d in enumerate(['Trade','Pollination','Movies']):
     for i,s in enumerate(['rows','cols']):
         C=pd.read_csv(f'agree_{s}_{d}.csv',index_col=0).rename(index=nm,columns=nm); a=ax[i,j]
-        an=C.map(lambda v:f'{v:.2f}'.replace('0.','.').replace('-','−').replace('1.00','1'))
-        sns.heatmap(C,ax=a,vmin=-1,vmax=1,cmap='RdBu',center=0,annot=an,fmt='',annot_kws={'size':4.8},cbar=False,linewidths=.3,square=True)
+        an=C.map(lambda v:f'{v:.2f}'.replace('-0.00','0').replace('0.','.').replace('-','−').replace('1.00','1'))
+        sns.heatmap(C,ax=a,vmin=-1,vmax=1,cmap='RdBu',center=0,annot=an,fmt='',annot_kws={'size':6},cbar=False,linewidths=.3)
         side={'Trade':('countries','products'),'Pollination':('plants','insects'),'Movies':('users','movies')}[d][i]
-        a.set_title(f'{d}: {side}',fontsize=8); a.tick_params(labelsize=6,length=0)
-fig.tight_layout(pad=.4); cb=fig.colorbar(ax[0,0].collections[0],ax=ax,shrink=.5,pad=.01); cb.set_label('Spearman correlation',fontsize=7); cb.ax.tick_params(labelsize=6)
+        a.set_title(f'{d}: {side}',fontsize=8,pad=3); a.tick_params(labelsize=6.5,length=0)
 fig.savefig('fig_agree.pdf',bbox_inches='tight')
 r=json.load(open('results.json')); x=json.load(open('extra.json'))
 fig,ax=plt.subplots(1,4,figsize=(7.16,2.25),gridspec_kw={'width_ratios':[1,1,1,.8]}); hi='#1f5a93'; lo='#b9c4cf'

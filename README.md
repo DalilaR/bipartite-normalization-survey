@@ -2,7 +2,7 @@
 
 **A comparative survey of bipartite normalization methods and where to use them**, by Dalila Benachenhou (Melange Research, Inc.)
 
-📄 **[Read the paper (PDF)](paper/Bipartite_Survey_IEEE.pdf)**
+📄 **[Read the paper (PDF)](paper/Bipartite_Survey_IEEE.pdf)** · DOI: [10.5281/zenodo.25779839](https://doi.org/10.5281/zenodo.25779839)
 
 Many datasets link two kinds of things: countries and products, plants and pollinators, users and films. Web search, economics, ecology, statistics, and recommendation each built their own algorithm for this kind of data, and people tend to know only the one from their own field. This survey puts them side by side: what each one computes, when it works, when it fails, and where to use it.
 
@@ -62,13 +62,18 @@ python figures.py         # the two results figures
 python check_results.py   # compares your numbers with the ones in results/
 ```
 
-The whole run took about two minutes on our test machine, with Python 3.13; allow longer on a laptop. Random seeds are fixed.
+The whole run took about two minutes on our test machine, with Python 3.13; allow longer on a laptop. Random seeds are fixed, and each data source is fixed to one version. To use the exact package versions behind the paper, install `requirements-exact.txt` instead of `requirements.txt`.
 
 ## What is in each folder
 
 - `paper/`: the PDF, its LaTeX source, and the figures
 - `code/`: `bna.py` holds all the methods; the other scripts run the examples, tests, and experiments
 - `results/`: the numbers behind the paper's tables and figures
+
+## Version history
+
+- **Version 2** (December 31, 2026): clearer descriptions of settings (BiRank prior, NEC-max exponent, stopping rules, bootstrap, ties, and which methods the stability test covers), a general proof of the BiRank limit, a larger Figure 2, and fixed versions for data and packages. No result or conclusion changed.
+- **Version 1** (December 30, 2026): first public version.
 
 ## Data
 
